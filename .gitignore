@@ -1,6 +1,8 @@
 .vagrant
 gopath
 bin
+build
+dist
 
 ansible/roles/azavea.build-essential
 ansible/roles/azavea.git
@@ -9,6 +11,5 @@ ansible/roles/azavea.golang
 
 ecoservice.tar.gz
 ecoservice/*
-Godeps/_workspace
 pkg/
 src/

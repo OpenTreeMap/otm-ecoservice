@@ -27,8 +27,10 @@ func LoadConfig() Config {
 			Password: getEnvOrDefault("OTM_DB_PASSWORD", "otm"),
 			Database: getEnvOrDefault("OTM_DB_NAME", "otm"),
 			Host:     getEnvOrDefault("OTM_DB_HOST", "localhost"),
+			Port:     getEnvOrDefault("OTM_DB_PORT", "5432"),
+			SSLMode:  getEnvOrDefault("OTM_DB_SSLMODE", "disable"),
 		},
-		DataPath:   getEnvOrDefault("OTM_ECO_DATA_DIR", "../data/"),
+		DataPath:   getEnvOrDefault("OTM_ECO_DATA_DIR", "data"),
 		ServerHost: getEnvOrDefault("OTM_ECO_HOST", "127.0.0.1"),
 		ServerPort: getEnvOrDefault("OTM_ECO_PORT", "13000"),
 	}

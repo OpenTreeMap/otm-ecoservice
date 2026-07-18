@@ -3,6 +3,7 @@ package eco
 import (
 	"database/sql"
 	"fmt"
+	"net/url"
 	_ "github.com/lib/pq"
 )
 
@@ -10,7 +11,9 @@ type DBInfo struct {
 	User     string
 	Password string
 	Host     string
+	Port     string
 	Database string
+	SSLMode  string
 }
 
 type DBRow sql.Rows
@@ -51,17 +54,49 @@ func (dbr *DBRow) Next() bool {
 	return (*sql.Rows)(dbr).Next()
 }
 
-type DBContext sql.DB
+type DBContext struct {
+	db *sql.DB
+}
 
 func OpenDatabaseConnection(info *DBInfo) (*sql.DB, error) {
-	cxnString := fmt.Sprintf("user=%v dbname=%v password=%v host=%v",
-		info.User, info.Database, info.Password, info.Host)
+	connectionURL := &url.URL{
+		Scheme: "postgres",
+		User:   url.UserPassword(info.User, info.Password),
+		Host:   fmt.Sprintf("%s:%s", info.Host, info.Port),
+		Path:   info.Database,
+	}
 
-	return sql.Open("postgres", cxnString)
+	query := connectionURL.Query()
+	query.Set("sslmode", info.SSLMode)
+	connectionURL.RawQuery = query.Encode()
+
+	db, err := sql.Open("postgres", connectionURL.String())
+	if err != nil {
+		return nil, err
+	}
+
+	if err := db.Ping(); err != nil {
+		db.Close()
+		return nil, err
+	}
+
+	return db, nil
+}
+
+func NewDBContext(db *sql.DB) *DBContext {
+	return &DBContext{db: db}
+}
+
+func (dbc *DBContext) Close() error {
+	if dbc == nil || dbc.db == nil {
+		return nil
+	}
+
+	return dbc.db.Close()
 }
 
 func (dbc *DBContext) GetRegionGeoms() (map[int]Region, error) {
-	db := (*sql.DB)(dbc)
+	db := dbc.db
 
 	rows, err :=
 		db.Query("select id, code, ST_AsText(geometry) from treemap_itreeregion")
@@ -90,7 +125,7 @@ func (dbc *DBContext) GetRegionGeoms() (map[int]Region, error) {
 func (dbc *DBContext) GetRegionsForInstance(
 	regions map[int]Region, instance int) ([]Region, error) {
 
-	db := (*sql.DB)(dbc)
+	db := dbc.db
 
 	rows, err :=
 		db.Query(`select treemap_itreeregion.id
@@ -127,7 +162,7 @@ func (dbc *DBContext) GetRegionsForInstance(
 }
 
 func (dbc *DBContext) ExecSql(query string) (Fetchable, error) {
-	db := (*sql.DB)(dbc)
+	db := dbc.db
 
 	fmt.Println(query)
 
@@ -137,7 +172,7 @@ func (dbc *DBContext) ExecSql(query string) (Fetchable, error) {
 }
 
 func (dbc *DBContext) GetOverrideMap() (map[int]map[string]map[int]string, error) {
-	db := (*sql.DB)(dbc)
+	db := dbc.db
 
 	overrides := make(map[int]map[string]map[int]string)
 	query := `select

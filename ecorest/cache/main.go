@@ -6,6 +6,7 @@ import (
 	"github.com/OpenTreeMap/otm-ecoservice/eco"
 	"github.com/OpenTreeMap/otm-ecoservice/ecorest/config"
 	"log"
+	"path/filepath"
 )
 
 type speciesDataMap map[string]map[string]string
@@ -24,7 +25,7 @@ type Cache struct {
 	Overrides      overridesMap
 	SpeciesData    speciesDataMap
 	GetITreeCode   iTreeCodeRetrieverFunc
-	Db             eco.DBContext
+	Db             *eco.DBContext
 }
 
 func Init(cfg config.Config) (*Cache, func()) {
@@ -33,17 +34,15 @@ func Init(cfg config.Config) (*Cache, func()) {
 		dbraw, err := eco.OpenDatabaseConnection(&cfg.Database)
 		config.PanicOnError(err)
 
-		// this is tricky. Though the db connection will close at
-		// the end of this function, we cast it and keep a pointer in
-		// the cache, so the actual struct will live on, and be used
-		// for data to open new database connections
-		db := (*eco.DBContext)(dbraw)
-		defer dbraw.Close()
+		db := eco.NewDBContext(dbraw)
+		if cache.Db != nil {
+			config.PanicOnError(cache.Db.Close())
+		}
 
 		eco.InitGeos()
 
 		regiondata := eco.LoadFiles(cfg.DataPath)
-		speciesdata, err := eco.LoadSpeciesMap(cfg.DataPath + "/species.json")
+		speciesdata, err := eco.LoadSpeciesMap(filepath.Join(cfg.DataPath, "species.json"))
 		config.PanicOnError(err)
 		overrides, err := db.GetOverrideMap()
 
@@ -60,7 +59,7 @@ func Init(cfg config.Config) (*Cache, func()) {
 		cache.Overrides = overrides
 		cache.SpeciesData = speciesdata
 		cache.GetITreeCode = retriever
-		cache.Db = *db
+		cache.Db = db
 	}
 }
 
