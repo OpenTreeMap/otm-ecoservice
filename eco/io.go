@@ -4,8 +4,8 @@ import (
 	"bufio"
 	"encoding/json"
 	"io"
-	"io/ioutil"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -49,7 +49,7 @@ func indexOf(value string, l []string) int {
 // The output map combines regions with species codes
 // and returns the iTree Code
 func LoadSpeciesMap(speciesMasterList string) (map[string]map[string]string, error) {
-	bytes, err := ioutil.ReadFile(speciesMasterList)
+	bytes, err := os.ReadFile(speciesMasterList)
 
 	if err != nil {
 		return nil, err
@@ -83,7 +83,7 @@ func LoadSpeciesMap(speciesMasterList string) (map[string]map[string]string, err
 func LoadFiles(basePath string) map[string][]*Datafile {
 	m := make(map[string][]*Datafile)
 
-	files, _ := ioutil.ReadDir(basePath)
+	files, _ := os.ReadDir(basePath)
 	for _, f := range files {
 		// We only care about "output" files that have
 		// been generated from itree streets
@@ -101,7 +101,7 @@ func LoadFiles(basePath string) map[string][]*Datafile {
 					m[region] = make([]*Datafile, len(Factors))
 				}
 
-				m[region][fidx] = LoadFile(basePath + f.Name())
+				m[region][fidx] = LoadFile(filepath.Join(basePath, f.Name()))
 			}
 		}
 	}

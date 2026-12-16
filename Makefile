@@ -1,20 +1,26 @@
-.PHONY: test clean build release
+.PHONY: test clean build release check-go
 
-test:
-	godep go test eco/*
+GO ?= go
+GO_VERSION := 1.26.5
+GO_MAJOR_MINOR := 1.26
+
+check-go:
+	@$(GO) version | grep 'go$(GO_MAJOR_MINOR)' >/dev/null || \
+		( echo "Go $(GO_MAJOR_MINOR).x required (tested with $(GO_VERSION))" >&2; exit 1 )
+
+test: check-go
+	$(GO) test ./...
 
 clean:
-	rm -rf ecoservice/ \
-		   Godeps/_workspace/src/github.com/OpenTreeMap/otm-ecoservice/ \
-		   ecoservice.tar.gz
+	rm -rf build/ dist/ ecoservice.tar.gz
 
-build: clean
-	mkdir -p Godeps/_workspace/src/github.com/OpenTreeMap/otm-ecoservice/
-	cp -r eco/ Godeps/_workspace/src/github.com/OpenTreeMap/otm-ecoservice/
-	cp -r ecorest/ Godeps/_workspace/src/github.com/OpenTreeMap/otm-ecoservice/
-	mkdir ecoservice
-	godep go build -o ecoservice/ecobenefits
+build: check-go
+	mkdir -p build
+	$(GO) build -o build/ecobenefits .
 
 release: build
-	cp -r data/ ecoservice/data/
-	tar czf ecoservice.tar.gz ecoservice/
+	rm -rf dist/ecoservice
+	mkdir -p dist/ecoservice
+	cp build/ecobenefits dist/ecoservice/
+	cp -r data dist/ecoservice/
+	tar czf ecoservice.tar.gz -C dist ecoservice

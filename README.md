@@ -1,36 +1,58 @@
-# ecoservice [![Build Status](https://travis-ci.org/OpenTreeMap/otm-ecoservice.svg?branch=master)](https://travis-ci.org/OpenTreeMap/otm-ecoservice)
+# ecoservice
 
 REST services for calculating eco benefits for trees in an [OpenTreeMap](https://github.com/OpenTreeMap) database.
 
 ## Getting Started
 
-In order make the process of developing against or building this project easier, we've wrapped everything inside of a [Vagrant](https://www.vagrantup.com/) project. In addition to Vagrant, Ansible is used to provision the Vagrant virtual machine. This ensures that all of the dependencies are in place.
+This project now builds with modern Go modules and a current Go toolchain. The intended build baseline is Go 1.26.x, tested with Go 1.26.5. The only native dependency is GEOS via CGO.
 
-First, ensure that Vagrant 1.5+ and Ansible 1.4.2+ are installed on your local workstation.
-
-Next, start the Vagrant virtual machine:
+On Ubuntu 26.04, install the build dependencies with:
 
 ```bash
-$ vagrant up
+sudo apt update
+sudo apt install -y build-essential pkg-config libgeos-dev
 ```
 
-You will see some Ansible output after the machine boots up. After that, SSH into the machine and execute the test suite:
+Install Go 1.26.5 separately rather than relying on the distro Go package if you want the same toolchain used by this repository metadata. For example:
 
 ```bash
-$ vagrant ssh
-vagrant@otm-ecoservice:~$ cd src/github.com/OpenTreeMap/otm-ecoservice/
-vagrant@otm-ecoservice:~/src/github.com/OpenTreeMap/otm-ecoservice$ make test
-godep go test eco/*
-ok      command-line-arguments  0.494s
+wget https://go.dev/dl/go1.26.5.linux-amd64.tar.gz
+sudo rm -rf /usr/local/go
+sudo tar -C /usr/local -xzf go1.26.5.linux-amd64.tar.gz
+export PATH=/usr/local/go/bin:$PATH
+go version
 ```
 
-If you want to build a release, use the `release` target:
+The build expects these Linux prerequisites to be present:
+
+- A C toolchain from `build-essential` for CGO
+- `pkg-config` so CGO can discover GEOS headers and libraries
+- `libgeos-dev` for the GEOS C API used by the service
+
+The module metadata pins `go 1.26.0` with `toolchain go1.26.5`, and `make test` or `make build` will refuse older Go versions.
+
+If you need a local PostgreSQL 18 instance with PostGIS support:
 
 ```bash
-vagrant@otm-ecoservice:~/src/github.com/OpenTreeMap/otm-ecoservice$ make release
-vagrant@otm-ecoservice:~/src/github.com/OpenTreeMap/otm-ecoservice$ exit
-$ ls -l *.tar.gz
--rw-r--r--  1 hcastro  staff  2714304 Sep  9 15:41 ecoservice.tar.gz
+sudo apt install -y postgresql-18 postgresql-client-18 postgresql-18-postgis-3
+sudo -u postgres psql -c "CREATE ROLE otm LOGIN PASSWORD 'otm';"
+sudo -u postgres psql -c "CREATE DATABASE otm OWNER otm;"
+sudo -u postgres psql -d otm -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+```
+
+Run the test suite and build the service from the repository root:
+
+```bash
+make test
+make build
+```
+
+The compiled binary is written to `build/ecobenefits`.
+
+If you want a release archive, use the `release` target:
+
+```bash
+make release
 ```
 
 ## Running the ``ecoservice``
@@ -42,15 +64,19 @@ OTM_DB_USER = 'otm'
 OTM_DB_PASSWORD = 'otm'
 OTM_DB_NAME = 'otm'
 OTM_DB_HOST = 'localhost'
-OTM_ECO_DATA_DIR = Absolute path to the data directory (with a trailing slash)
-OTM_SERVER_PORT = '13000'
+OTM_DB_PORT = '5432'
+OTM_DB_SSLMODE = 'disable'
+OTM_ECO_DATA_DIR = Absolute or relative path to the data directory
+OTM_ECO_PORT = '13000'
 ```
 
 Once environment variables have been set, the ``ecobenefits`` service can be launched with:
 
 ```bash
-$ /path/to/ecobenefits
+./build/ecobenefits
 ```
+
+`OTM_DB_SSLMODE=disable` is the default for local PostgreSQL development. Set it to `require`, `verify-ca`, or `verify-full` when connecting to a managed PostgreSQL 18 service that enforces TLS.
 
 ## Example Calculation
 

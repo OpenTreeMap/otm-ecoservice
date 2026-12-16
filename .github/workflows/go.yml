@@ -1,0 +1,69 @@
+name: Go CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+      - main
+
+jobs:
+  test:
+    name: Test and build on Ubuntu 26.04
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: otm
+          POSTGRES_USER: otm
+          POSTGRES_PASSWORD: otm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U otm -d otm"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      CGO_ENABLED: "1"
+      OTM_PG_INTEGRATION: "1"
+      OTM_DB_HOST: 127.0.0.1
+      OTM_DB_PORT: "5432"
+      OTM_DB_USER: otm
+      OTM_DB_PASSWORD: otm
+      OTM_DB_NAME: otm
+      OTM_DB_SSLMODE: disable
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.5'
+          check-latest: true
+          cache: true
+
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgeos-dev pkg-config postgresql-client
+
+      - name: Show toolchain
+        run: go version
+
+      - name: Show PostgreSQL readiness
+        run: |
+          until pg_isready -h "$OTM_DB_HOST" -p "$OTM_DB_PORT" -U "$OTM_DB_USER" -d "$OTM_DB_NAME"; do
+            echo "waiting for PostgreSQL 18 service..."
+            sleep 1
+          done
+
+      - name: Run tests
+        run: make test
+
+      - name: Build binary
+        run: make build
